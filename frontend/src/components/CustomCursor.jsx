@@ -45,14 +45,19 @@ export default function CustomCursor() {
         aria-hidden="true"
       >
         {mode === 'hover' ? (
-          <svg width="30" height="30" viewBox="0 0 30 30" className="web-pulse">
-            <circle cx="15" cy="15" r="11" fill="none" stroke="#ff003c" strokeWidth="1.5" />
-            <circle cx="15" cy="15" r="5" fill="none" stroke="#f8fafc" strokeWidth="1" />
-            <line x1="15" y1="0" x2="15" y2="30" stroke="#f8fafc" strokeWidth="0.6" />
-            <line x1="0" y1="15" x2="30" y2="15" stroke="#f8fafc" strokeWidth="0.6" />
+          <svg width="38" height="38" viewBox="0 0 30 30" className="web-pulse" style={{ filter: 'drop-shadow(0 0 6px rgba(255,0,60,0.9))' }}>
+            <circle cx="15" cy="15" r="11" fill="none" stroke="#ff003c" strokeWidth="1.8" />
+            <circle cx="15" cy="15" r="5" fill="none" stroke="#f8fafc" strokeWidth="1.2" />
+            <line x1="15" y1="0" x2="15" y2="30" stroke="#f8fafc" strokeWidth="0.8" />
+            <line x1="0" y1="15" x2="30" y2="15" stroke="#f8fafc" strokeWidth="0.8" />
           </svg>
         ) : (
-          <PixelArt name="cursor" scale={2.2} tint={{ K: '#f8fafc', W: '#ff003c' }} />
+          <PixelArt
+            name="cursor"
+            scale={3.4}
+            tint={{ K: '#f8fafc', W: '#ff003c' }}
+            style={{ filter: 'drop-shadow(0 0 5px rgba(255,0,60,0.9)) drop-shadow(2px 2px 0 rgba(0,0,0,0.9))' }}
+          />
         )}
       </div>
       {bursts.map((b) => (
