@@ -1,72 +1,94 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import asyncio
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
 import uuid
+from pathlib import Path
+from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
+SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev')
+CONTACT_EMAIL = os.environ.get('CONTACT_EMAIL', '')
 
-# Create a router with the /api prefix
+if RESEND_API_KEY:
+    import resend
+    resend.api_key = RESEND_API_KEY
+
+app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class ContactMessage(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    email: EmailStr
+    message: str = Field(min_length=1, max_length=5000)
 
-# Add your routes to the router instead of directly to app
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "BALA OS backend online", "system": "BRAND NEW DAY"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/health")
+async def health():
+    return {"status": "ok"}
 
-# Include the router in the main app
+
+@api_router.post("/contact")
+async def send_contact(msg: ContactMessage):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "name": msg.name,
+        "email": msg.email,
+        "message": msg.message,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.contact_messages.insert_one(doc)
+
+    emailed = False
+    if RESEND_API_KEY and CONTACT_EMAIL:
+        html = f"""
+        <table style="width:100%;background:#050505;padding:24px;font-family:monospace;">
+          <tr><td style="background:#0f172a;border:2px solid #e11d48;padding:24px;color:#f8fafc;">
+            <h2 style="color:#e11d48;margin:0 0 16px;">WEB SIGNAL RECEIVED</h2>
+            <p style="color:#94a3b8;margin:4px 0;">FROM: <b style="color:#f8fafc;">{msg.name}</b></p>
+            <p style="color:#94a3b8;margin:4px 0;">EMAIL: <b style="color:#f8fafc;">{msg.email}</b></p>
+            <hr style="border-color:#1e293b;margin:16px 0;"/>
+            <p style="color:#f8fafc;white-space:pre-wrap;">{msg.message}</p>
+            <hr style="border-color:#1e293b;margin:16px 0;"/>
+            <p style="color:#475569;font-size:11px;">Sent from BALA OS — Brand New Day portfolio</p>
+          </td></tr>
+        </table>
+        """
+        params = {
+            "from": SENDER_EMAIL,
+            "to": [CONTACT_EMAIL],
+            "subject": f"Web Signal from {msg.name} — BALA OS",
+            "html": html,
+        }
+        try:
+            import resend
+            await asyncio.to_thread(resend.Emails.send, params)
+            emailed = True
+        except Exception as e:
+            logger.error(f"Resend delivery failed: {e}")
+
+    return {"status": "success", "id": doc["id"], "emailed": emailed}
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,12 +99,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
-logger = logging.getLogger(__name__)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
