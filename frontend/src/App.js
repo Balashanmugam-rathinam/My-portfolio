@@ -13,7 +13,6 @@ import Dock from '@/components/Dock';
 import SpiderCharacter from '@/components/SpiderCharacter';
 import StickyNote from '@/components/StickyNote';
 import RooftopMode from '@/components/RooftopMode';
-import CustomCursor from '@/components/CustomCursor';
 import SpideyPhone from '@/components/SpideyPhone';
 import PixelArt from '@/components/PixelArt';
 
@@ -223,8 +222,6 @@ export default function App() {
       </AnimatePresence>
 
       <EasterEggOverlay active={egg} />
-
-      {phase === 'ready' && !isMobile && <CustomCursor />}
 
       <Toaster theme="dark" position="bottom-right" />
     </div>

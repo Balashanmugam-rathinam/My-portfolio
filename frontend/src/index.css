@@ -98,10 +98,8 @@ html, body {
 .win-scroll::-webkit-scrollbar-thumb { background: var(--spidey-red); border: 2px solid #020617; }
 .win-scroll::-webkit-scrollbar-thumb:hover { background: var(--spidey-glow); }
 
-/* ---------- cursor ---------- */
-@media (hover: hover) and (pointer: fine) {
-  .os-root, .os-root * { cursor: none !important; }
-}
+/* ---------- cursor ----------
+   Custom cursor disabled per user request — default system cursor stays visible. */
 
 /* ---------- animations ---------- */
 @keyframes blink-caret {
